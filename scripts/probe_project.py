@@ -14,6 +14,7 @@ DIRECTORY_CHOICES = {
     "technicalDocsDir": ("docs/technical", "docs"),
     "prototypesDir": ("docs/prototypes",),
 }
+TEST_DIRECTORY_CHOICES = ("tests", "test", "spec")
 
 
 def current_branch(root):
@@ -31,6 +32,62 @@ def inside_project(root, value):
     if candidate.is_absolute() or ".." in candidate.parts:
         return False
     return (root / candidate).resolve().is_relative_to(root.resolve())
+
+
+def testing_report(root, config, errors):
+    configured_dirs = config.get("testDirs")
+    if configured_dirs is None:
+        test_dirs = [
+            choice for choice in TEST_DIRECTORY_CHOICES
+            if (root / choice).is_dir() and inside_project(root, choice)
+        ]
+    elif isinstance(configured_dirs, list):
+        test_dirs = []
+        for value in configured_dirs:
+            if not isinstance(value, str) or not value or not inside_project(root, value):
+                errors.append(f"testDirs contains an invalid project path: {value}")
+                continue
+            if (root / value).is_dir():
+                test_dirs.append(value)
+    else:
+        errors.append("testDirs must be a list of project-relative paths")
+        test_dirs = []
+
+    configured_commands = config.get("testCommands", [])
+    if not isinstance(configured_commands, list) or any(
+        not isinstance(command, str) or not command.strip()
+        for command in configured_commands
+    ):
+        errors.append("testCommands must be a list of non-empty strings")
+        test_commands = []
+    else:
+        test_commands = configured_commands
+
+    test_files = [
+        path for directory in test_dirs
+        for path in (root / directory).rglob("*")
+        if path.is_file()
+        and path.suffix not in {".pyc", ".pyo"}
+        and not any(part.startswith(".") or part == "__pycache__" for part in path.parts)
+    ]
+    if not test_dirs or not test_files:
+        status = "bootstrap"
+        reasons = ["No discoverable test files exist in a configured test directory"]
+    elif not test_commands:
+        status = "legacy"
+        reasons = ["Test files exist, but no stable test command is configured"]
+    else:
+        status = "ready"
+        reasons = []
+
+    return {
+        "status": status,
+        "testDirs": test_dirs,
+        "testCommands": test_commands,
+        "testFiles": len(test_files),
+        "baselineRequired": status != "ready",
+        "reasons": reasons,
+    }
 
 
 def inspect_project(root):
@@ -80,6 +137,7 @@ def inspect_project(root):
         elif not (root / value).is_file():
             missing.append(value)
     suggestions["architectureFiles"] = architecture_files
+    testing = testing_report(root, config, errors)
 
     return {
         "projectRoot": str(root),
@@ -91,6 +149,7 @@ def inspect_project(root):
         "missing": missing,
         "ambiguities": ambiguities,
         "errors": errors,
+        "testing": testing,
     }
 
 

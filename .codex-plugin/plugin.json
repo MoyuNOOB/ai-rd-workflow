@@ -1,15 +1,15 @@
 {
   "name": "ai-rd-workflow",
   "version": "0.1.0+codex.local-20261104-040306",
-  "description": "A reusable, evidence-based AI-assisted development workflow with human approval gates.",
+  "description": "A reusable, evidence-based AI-assisted development workflow with OpenSpec, test readiness, Spec-first TDD, and human approval gates.",
   "author": {
     "name": "Personal"
   },
   "skills": "./skills/",
   "interface": {
     "displayName": "AI R&D Workflow",
-    "shortDescription": "Requirements, review, prototypes, and weekly summaries",
-    "longDescription": "Guide development from code-backed requirement analysis through OpenSpec, independent review, HTML acceptance evidence, and concise weekly reporting.",
+    "shortDescription": "OpenSpec, TDD, review, prototypes, and weekly summaries",
+    "longDescription": "Guide development from code-backed requirement analysis through test readiness, OpenSpec, Spec-first TDD, independent review, HTML acceptance evidence, and concise weekly reporting.",
     "developerName": "Personal",
     "category": "Developer Tools",
     "capabilities": ["Interactive", "Read", "Write"],

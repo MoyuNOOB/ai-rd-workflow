@@ -97,6 +97,63 @@ class ProbeProjectTests(unittest.TestCase):
 
             self.assertTrue(any("technicalDocsDir" in error for error in report["errors"]))
 
+    def test_reports_bootstrap_when_no_test_harness_exists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = self.run_probe(directory)
+
+            self.assertEqual(report["testing"]["status"], "bootstrap")
+            self.assertEqual(report["testing"]["testDirs"], [])
+            self.assertEqual(report["testing"]["testCommands"], [])
+            self.assertTrue(report["testing"]["baselineRequired"])
+
+    def test_reports_legacy_when_tests_exist_without_a_stable_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "tests").mkdir()
+            (root / "tests" / "test_example.py").write_text("def test_example(): pass\n", encoding="utf-8")
+
+            report = self.run_probe(root)
+
+            self.assertEqual(report["testing"]["status"], "legacy")
+            self.assertEqual(report["testing"]["testDirs"], ["tests"])
+            self.assertEqual(report["testing"]["testCommands"], [])
+            self.assertEqual(report["testing"]["testFiles"], 1)
+            self.assertTrue(report["testing"]["baselineRequired"])
+
+    def test_reports_ready_with_configured_test_directory_and_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "spec").mkdir()
+            (root / "spec" / "example_test.py").write_text("def test_example(): pass\n", encoding="utf-8")
+            (root / ".codex").mkdir()
+            (root / ".codex" / "ai-rd-workflow.json").write_text(
+                json.dumps({
+                    "testDirs": ["spec"],
+                    "testCommands": ["python -m unittest discover -s spec"],
+                }),
+                encoding="utf-8",
+            )
+
+            report = self.run_probe(root)
+
+            self.assertEqual(report["testing"]["status"], "ready")
+            self.assertEqual(report["testing"]["testDirs"], ["spec"])
+            self.assertEqual(report["testing"]["testCommands"], ["python -m unittest discover -s spec"])
+            self.assertFalse(report["testing"]["baselineRequired"])
+
+    def test_rejects_test_directory_outside_project(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".codex").mkdir()
+            (root / ".codex" / "ai-rd-workflow.json").write_text(
+                json.dumps({"testDirs": ["../shared-tests"]}),
+                encoding="utf-8",
+            )
+
+            report = self.run_probe(root)
+
+            self.assertTrue(any("testDirs" in error for error in report["errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()
